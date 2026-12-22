@@ -93,6 +93,8 @@ def plot_geweke(report: GewekeReport, *, save: str | None = None, show: bool = F
         ax.set_yticklabels(table["g"], fontsize=9)
         ax.set_xlabel("z")
         status = "passed" if report.passed else f"{report.n_flagged} flagged"
+        if table.empty or not np.isfinite(table["z"]).all():
+            status = f"incomplete, {report.n_flagged} flagged"
         ax.set_title(f"Geweke joint distribution test ({report.kernel} kernel): {status}")
         fig.tight_layout()
         if save:

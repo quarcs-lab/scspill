@@ -237,7 +237,7 @@ def sar_step2_loop(
     I_p = np.eye(p) if p > 0 else np.zeros((0, 0))
 
     # states
-    rho = 0.0
+    rho = _initial_rho(rho_lo, rho_hi)
     s2 = 1.0
     beta = np.zeros(K)
     Eta = np.zeros((N, p))
@@ -420,6 +420,14 @@ def sar_step2_loop(
                 beta_out[m] = beta
 
     return rho_out, s2_out, beta_out, acc, np.exp(log_step)
+
+
+@_jitable
+def _initial_rho(rho_lo, rho_hi):
+    """Preserve the zero start when feasible, otherwise use the open interval's midpoint."""
+    if rho_lo < 0.0 < rho_hi:
+        return 0.0
+    return rho_lo + (rho_hi - rho_lo) * 0.5
 
 
 @_jitable

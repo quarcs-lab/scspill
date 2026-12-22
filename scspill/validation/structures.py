@@ -33,9 +33,10 @@ class GewekeReport:
         Two-sided critical value used for the pass decision
         (Bonferroni-adjusted across the statistics by default).
     n_flagged : int
-        Number of statistics with ``|z| > z_crit``.
+        Number of finite statistics with ``|z| > z_crit``.
     passed : bool
-        ``n_flagged == 0``.
+        True when the table is nonempty, all z-scores are finite and none
+        exceeds the critical value in absolute value.
     """
 
     table: pd.DataFrame
