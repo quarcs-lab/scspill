@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ....exceptions import ScspillDataError
-from ._kernels import FLO, _chol_sym, _clip, _ig, _rho_loglik, _sym, resolve_backend
+from ._kernels import FLO, _chol_sym, _clip, _ig, _initial_rho, _rho_loglik, _sym, resolve_backend
 from .structures import SARPosterior
 
 
@@ -142,7 +142,7 @@ def make_sar_data(
     beta_prior : {"horseshoe", "ridge"}, default "horseshoe"
         Prior on the covariate coefficients.
     rho_support : (float, float), optional
-        Explicit support for ``rho``; defaults to the symmetric spectral
+        Finite open interval for ``rho``, defaulting to the symmetric spectral
         bound ``(-b, b)`` with ``b = 0.95 / max(1, max|eig(Wn)|)``.
 
     Returns
@@ -162,8 +162,12 @@ def make_sar_data(
         bnd = rho_stability_bound(Wn)
         rho_lo, rho_hi = -bnd, bnd
     else:
-        rho_lo, rho_hi = float(rho_support[0]), float(rho_support[1])
-        if not rho_lo < rho_hi:
+        rho_lo, rho_hi = map(float, rho_support)
+        if not (
+            np.isfinite(rho_lo)
+            and np.isfinite(rho_hi)
+            and rho_lo < _initial_rho(rho_lo, rho_hi) < rho_hi
+        ):
             raise ScspillDataError(f"make_sar_data: invalid rho_support ({rho_lo}, {rho_hi}).")
     K = 0
     X2 = np.zeros((0, 0))
@@ -314,11 +318,12 @@ def initial_state(data: SARData) -> SARState:
     Returns
     -------
     SARState
-        ``rho = 0``, ``sigma^2 = 1``, zero coefficients/factors, unit scales
-        -- exactly how the batch loop initializes.
+        The batch loop starts ``rho`` at zero when strictly inside its support
+        and at the midpoint otherwise. Coefficients and factors start at
+        zero, with ``sigma^2 = 1`` and unit scales.
     """
     return SARState(
-        rho=0.0,
+        rho=_initial_rho(data.rho_lo, data.rho_hi),
         s2=1.0,
         beta=np.zeros(data.K),
         Eta=np.zeros((data.N, data.p)),

@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from scspill.exceptions import ScspillDataError
 from scspill.utils.scspill_helpers.sar._kernels import resolve_backend
 from scspill.utils.scspill_helpers.sar.sampler_sar import (
     SARState,
@@ -145,6 +146,38 @@ def test_explicit_rho_support_respected():
     assert np.all(post.rho > -0.2) and np.all(post.rho < 0.2)
 
 
+@pytest.mark.parametrize("support", [(0.5, 0.8), (-0.7, -0.5), (0.0, 0.8), (-0.8, 0.0)])
+def test_production_chain_starts_inside_one_sided_support(support):
+    y, truth, _ = _sar_pre_data(N=9, T0=15, seed=9)
+    args = (y, truth["alpha"], truth["wn"], truth["Wn"])
+    data = make_sar_data(*args, p=0, step_rho=0.02, rho_support=support)
+    state = initial_state(data)
+    lo, hi = support
+    assert lo < state.rho < hi
+    post = sar_step2_sampler(
+        np.random.default_rng(23),
+        *args,
+        150,
+        0,
+        p=0,
+        step_rho=0.02,
+        adapt_rho=False,
+        rho_support=support,
+    )
+    assert np.all((lo < post.rho) & (post.rho < hi))
+    assert np.ptp(post.rho) > 0
+    one_sweep(state, data, np.random.default_rng(23))
+    assert state.rho == pytest.approx(post.rho[0])
+    assert state.s2 == pytest.approx(post.sigma2[0])
+
+
+@pytest.mark.parametrize("support", [(0, np.inf), (0.5, np.nextafter(0.5, 1))])
+def test_rho_support_needs_a_finite_interior(support):
+    y, truth, _ = _sar_pre_data(N=9, T0=15, seed=9)
+    with pytest.raises(ScspillDataError, match="rho_support"):
+        make_sar_data(y, truth["alpha"], truth["wn"], truth["Wn"], rho_support=support)
+
+
 def test_factor_and_covariate_branches_run():
     Yc_pre, truth, X = _sar_pre_data(K=2, seed=11)
     for beta_prior in ("horseshoe", "ridge"):
@@ -254,6 +287,7 @@ def test_initial_state_shapes():
     data = make_sar_data(Yc_pre, truth["alpha"], truth["wn"], truth["Wn"], X=X, p=2)
     state = initial_state(data)
     assert isinstance(state, SARState)
+    assert state.rho == 0.0
     assert state.beta.shape == (2,)
     assert state.Eta.shape == (9, 2)
     assert state.Gamma.shape == (2, 15)

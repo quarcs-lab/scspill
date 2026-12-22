@@ -145,6 +145,43 @@ def test_geweke_unknown_kernel():
         geweke_test(kernel="nonsense", m_iid=10, m_mcmc=10, burn=2)
 
 
+@pytest.mark.parametrize("value", [0.0, np.nan])
+def test_geweke_no_finite_statistics_cannot_pass(value):
+    rep = geweke_test(
+        T0=4,
+        N=4,
+        K=0,
+        p=0,
+        m_iid=10,
+        m_mcmc=10,
+        burn=2,
+        seed=5,
+        g_fn=lambda *_: {"constant": value},
+    )
+    assert rep.table["g"].tolist() == ["constant"]
+    assert not np.isfinite(rep.table["z"]).any()
+    assert rep.n_flagged == 0
+    assert not rep.passed
+    assert "incomplete" in plot_geweke(rep).axes[0].get_title()
+
+
+@pytest.mark.parametrize("value", [0.0, np.nan])
+def test_geweke_undefined_score_alongside_valid_score_cannot_pass(value):
+    rep = geweke_test(
+        T0=4,
+        N=4,
+        K=0,
+        p=0,
+        m_iid=30,
+        m_mcmc=30,
+        burn=2,
+        seed=5,
+        g_fn=lambda state, *_: {"rho": state["rho"], "constant": value},
+    )
+    assert np.isfinite(rep.table["z"]).sum() == 1
+    assert not rep.passed
+
+
 @pytest.mark.parametrize(
     "kernel,K,p",
     [("simple", 0, 0), ("simple", 2, 0), ("production", 0, 0)],

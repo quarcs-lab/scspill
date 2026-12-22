@@ -204,7 +204,8 @@ def geweke_test(
     Returns
     -------
     GewekeReport
-        The per-statistic z table and the pass decision.
+        The per-statistic z table and the pass decision. An empty table or
+        any non-finite z-score in the table prevents a pass.
 
     Notes
     -----
@@ -321,8 +322,14 @@ def geweke_test(
             rows_mcmc.append(_g(state, Yc))
         g_mcmc = pd.DataFrame(rows_mcmc)
 
-    # Drop statistics that are entirely NaN (absent blocks).
-    keep = [c for c in g_iid.columns if g_iid[c].notna().any() or g_mcmc[c].notna().any()]
+    # Only absent model blocks may be omitted. Keep undefined user statistics visible.
+    inactive = set()
+    if g_fn is default_g_fn:
+        if not getattr(kern, "K", K):
+            inactive.add("beta_mean")
+        if not getattr(kern, "p", p):
+            inactive.update(("Eta_mean", "Gamma_mean"))
+    keep = [c for c in g_iid.columns if c not in inactive]
     g_iid, g_mcmc = g_iid[keep], g_mcmc[keep]
 
     if batch_size is None:
@@ -336,7 +343,8 @@ def geweke_test(
         {c: np.sqrt(batch_means_variance(g_mcmc[c].to_numpy(), batch_size)) for c in keep}
     )
     z = (mean_iid - mean_mcmc) / np.sqrt(se_iid**2 + se_mcmc**2)
-    pval = 2.0 * norm.sf(np.abs(z))
+    z_arr = np.asarray(z, dtype=float)
+    pval = 2.0 * norm.sf(np.abs(z_arr))
 
     table = pd.DataFrame(
         {
@@ -345,12 +353,11 @@ def geweke_test(
             "mean_mcmc": np.asarray(mean_mcmc, dtype=float),
             "se_iid": np.asarray(se_iid, dtype=float),
             "se_mcmc": np.asarray(se_mcmc, dtype=float),
-            "z": np.asarray(z, dtype=float),
+            "z": z_arr,
             "pval": pval,
         }
     )
 
-    z_arr = np.asarray(table["z"], dtype=float)
     finite_z = z_arr[np.isfinite(z_arr)]
     n_stats = max(1, finite_z.size)
     z_crit = float(
@@ -370,5 +377,5 @@ def geweke_test(
         rho_support=(float(kern.rho_support[0]), float(kern.rho_support[1])),
         z_crit=z_crit,
         n_flagged=n_flagged,
-        passed=(n_flagged == 0),
+        passed=(0 < finite_z.size == z_arr.size and n_flagged == 0),
     )

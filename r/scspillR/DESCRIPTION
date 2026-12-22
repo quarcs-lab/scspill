@@ -1,0 +1,21 @@
+Package: scspillR
+Type: Package
+Title: Synthetic Control Models with Spillover Effects
+Version: 0.3.0.9000
+Authors@R: c(
+    person("Carlos", "Mendez", email = "carlosmendez777@gmail.com", role = c("aut", "cre")),
+    person("Shosei", "Sakaguchi", role = "aut"),
+    person("Hayato", "Tagawa", role = "aut"))
+Description: Native R implementation of the spatial autoregressive Bayesian
+    synthetic control method of Sakaguchi and Tagawa (2026)
+    <doi:10.1093/ectj/utag006> and the known-exposure method of Cao and Dowd
+    <doi:10.48550/arXiv.1902.07343>. Provides inference for direct and
+    spillover effects, diagnostics, simulation and bundled panels.
+License: MIT + file LICENSE
+URL: https://github.com/quarcs-lab/scspill
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: graphics, grDevices, nloptr, parallel, stats, utils
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+RoxygenNote: 7.3.3
