@@ -1,3 +1,4 @@
 # Keep the authors' state list byte-identical (UTF-8 BOM and CRLF): no
 # end-of-line normalization on checkout or commit.
 scspill/data/files/cao_dowd/state_list.csv -text
+r/scspillR/inst/extdata/cao_dowd/state_list.csv -text

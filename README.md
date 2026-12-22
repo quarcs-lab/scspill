@@ -64,6 +64,10 @@ pip install "scspill @ git+https://github.com/quarcs-lab/scspill.git"   # latest
 
 Python 3.10+.
 
+The [native R port](r/README.md) implements both estimators, the bundled
+panels, diagnostics, validation and Monte Carlo study. Its comparison scripts
+check the R code against this Python package.
+
 ## At a glance
 
 ```python
